@@ -1,0 +1,70 @@
+# Maintainer: Ronnie361
+pkgname=open-tv-cnc
+pkgver=1.9.2
+pkgrel=1
+pkgdesc="Fast and powerful IPTV app (Fred TV / Open TV) with CNCVerse manifest support"
+arch=('x86_64')
+url="https://github.com/Ronnie361/open-tv"
+license=('GPL-3.0-or-later')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'libayatana-appindicator'
+  'openssl'
+  'mpv'
+  'ffmpeg'
+  'yt-dlp'
+)
+makedepends=(
+  'nodejs'
+  'npm'
+  'rust'
+  'librsvg'
+  'xdotool'
+)
+provides=('open-tv' 'fred-tv')
+conflicts=('open-tv' 'open-tv-bin' 'fred-tv' 'fred-tv-bin')
+options=('!debug' '!lto')
+
+build() {
+  local root_dir="${OPEN_TV_SRC_DIR:-$startdir/..}"
+  cd "$root_dir"
+
+  if [ ! -d "dist/open-tv/browser" ]; then
+    npm ci
+    npx ng build --configuration=production
+  fi
+
+  if [ ! -f "src-tauri/target/release/open_tv" ]; then
+    cargo build --release --manifest-path src-tauri/Cargo.toml
+  fi
+}
+
+package() {
+  local root_dir="${OPEN_TV_SRC_DIR:-$startdir/..}"
+
+  install -Dm755 "$root_dir/src-tauri/target/release/open_tv" \
+    "$pkgdir/usr/bin/open_tv"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/open_tv.desktop" <<'EOF'
+[Desktop Entry]
+Categories=AudioVideo;Video;
+Comment=Fast And Powerful IPTV App
+Exec=open_tv
+Icon=open_tv
+Keywords=open;tv;opentv;iptv;cnc;
+Name=Fred TV
+StartupWMClass=open_tv
+Terminal=false
+Type=Application
+EOF
+
+  install -Dm644 "$root_dir/src-tauri/icons/32x32.png" \
+    "$pkgdir/usr/share/icons/hicolor/32x32/apps/open_tv.png"
+  install -Dm644 "$root_dir/src-tauri/icons/128x128.png" \
+    "$pkgdir/usr/share/icons/hicolor/128x128/apps/open_tv.png"
+  install -Dm644 "$root_dir/src-tauri/icons/128x128@2x.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/open_tv.png"
+  install -Dm644 "$root_dir/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

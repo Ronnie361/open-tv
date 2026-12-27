@@ -1,0 +1,61 @@
+name: Build Arch / CachyOS Package
+
+on:
+  push:
+    branches: ["feat/cnc-manifest-support", "main"]
+  workflow_dispatch:
+
+jobs:
+  build-arch:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build .pkg.tar.zst in Arch Linux container
+        run: |
+          mkdir -p dist-arch
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -v "$PWD/dist-arch:/out" \
+            archlinux:base-devel \
+            bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed \
+                webkit2gtk-4.1 \
+                gtk3 \
+                libayatana-appindicator \
+                librsvg \
+                openssl \
+                xdotool \
+                mpv \
+                ffmpeg \
+                yt-dlp \
+                nodejs \
+                npm \
+                rust
+
+              useradd -m builder
+              cp -a /src /home/builder/open-tv
+              chown -R builder:builder /home/builder/open-tv
+
+              su - builder -c "
+                set -euo pipefail
+                cd /home/builder/open-tv
+                npm ci
+                npx ng build --configuration=production
+                cargo build --release --manifest-path src-tauri/Cargo.toml
+                cd arch
+                OPEN_TV_SRC_DIR=/home/builder/open-tv makepkg -f --noconfirm
+              "
+
+              cp /home/builder/open-tv/arch/*.pkg.tar.zst /out/
+              ls -lh /out/
+            '
+
+      - name: Upload Arch / CachyOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-tv-arch-cachyos
+          path: dist-arch/*.pkg.tar.zst
+          retention-days: 60
