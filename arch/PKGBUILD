@@ -1,7 +1,7 @@
 # Maintainer: Ronnie361
 pkgname=open-tv-cnc
 pkgver=1.9.2
-pkgrel=1
+pkgrel=2
 pkgdesc="Fast and powerful IPTV app (Fred TV / Open TV) with CNCVerse manifest support"
 arch=('x86_64')
 url="https://github.com/Ronnie361/open-tv"
@@ -30,13 +30,9 @@ build() {
   local root_dir="${OPEN_TV_SRC_DIR:-$startdir/..}"
   cd "$root_dir"
 
-  if [ ! -d "dist/open-tv/browser" ]; then
-    npm ci
-    npx ng build --configuration=production
-  fi
-
   if [ ! -f "src-tauri/target/release/open_tv" ]; then
-    cargo build --release --manifest-path src-tauri/Cargo.toml
+    npm ci
+    npm run tauri build -- --no-bundle
   fi
 }
 

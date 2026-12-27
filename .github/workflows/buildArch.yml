@@ -43,8 +43,7 @@ jobs:
                 set -euo pipefail
                 cd /home/builder/open-tv
                 npm ci
-                npx ng build --configuration=production
-                cargo build --release --manifest-path src-tauri/Cargo.toml
+                npm run tauri build -- --no-bundle
                 cd arch
                 OPEN_TV_SRC_DIR=/home/builder/open-tv makepkg -f --noconfirm
               "
