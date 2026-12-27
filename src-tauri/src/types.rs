@@ -123,6 +123,10 @@ pub struct ChannelHttpHeaders {
     pub user_agent: Option<String>,
     pub http_origin: Option<String>,
     pub ignore_ssl: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cookie: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearkey: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]

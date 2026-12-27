@@ -113,6 +113,9 @@ export class SetupComponent {
       case SourceType.CustomImport:
         await this.customImport();
         break;
+      case SourceType.CncManifest:
+        await this.getCncManifest();
+        break;
     }
   }
 
@@ -157,6 +160,20 @@ export class SetupComponent {
       this.success();
     } catch (e) {
       this.error.handleError(e, "Invalid URL or credentials. Please try again");
+    }
+    this.loading = false;
+  }
+
+  async getCncManifest() {
+    this.removeUnusedFieldsFromSource();
+    this.source.use_tvg_id = undefined;
+    this.source.url = this.source.url?.trim();
+    this.loading = true;
+    try {
+      await invoke("get_cnc_manifest", { source: this.source });
+      this.success();
+    } catch (e) {
+      this.error.handleError(e, "Could not load CNC manifest. Please check the URL and try again");
     }
     this.loading = false;
   }

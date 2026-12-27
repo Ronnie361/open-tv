@@ -234,6 +234,13 @@ fn apply_migrations() -> Result<()> {
               ANALYZE;
             "#,
         ),
+        M::up(
+            r#"
+              ALTER TABLE channel_http_headers ADD COLUMN cookie text;
+              ALTER TABLE channel_http_headers ADD COLUMN clearkey varchar(255);
+              ANALYZE;
+            "#,
+        ),
     ]);
     migrations.to_latest(&mut sql)?;
     Ok(())
@@ -332,15 +339,17 @@ DO UPDATE SET
 pub fn insert_channel_headers(tx: &Transaction, headers: ChannelHttpHeaders) -> Result<()> {
     tx.execute(
         r#"
-INSERT OR IGNORE INTO channel_http_headers (channel_id, referrer, user_agent, http_origin, ignore_ssl)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO channel_http_headers (channel_id, referrer, user_agent, http_origin, ignore_ssl, cookie, clearkey)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 "#,
         params![
             headers.channel_id,
             headers.referrer,
             headers.user_agent,
             headers.http_origin,
-            headers.ignore_ssl
+            headers.ignore_ssl,
+            headers.cookie,
+            headers.clearkey
         ],
     )?;
     Ok(())
@@ -417,6 +426,8 @@ fn row_to_channel_headers(row: &Row) -> Result<ChannelHttpHeaders, rusqlite::Err
         referrer: row.get("referrer")?,
         user_agent: row.get("user_agent")?,
         ignore_ssl: row.get("ignore_ssl")?,
+        cookie: row.get("cookie")?,
+        clearkey: row.get("clearkey")?,
     })
 }
 
@@ -1238,11 +1249,13 @@ pub fn add_custom_channel(tx: &Transaction, channel: CustomChannel) -> Result<()
     Ok(())
 }
 
-fn channel_headers_empty(headers: &ChannelHttpHeaders) -> bool {
+pub fn channel_headers_empty(headers: &ChannelHttpHeaders) -> bool {
     return headers.ignore_ssl.is_none()
         && headers.http_origin.is_none()
         && headers.referrer.is_none()
-        && headers.user_agent.is_none();
+        && headers.user_agent.is_none()
+        && headers.cookie.is_none()
+        && headers.clearkey.is_none();
 }
 
 pub fn get_custom_source(name: String) -> Source {
@@ -1298,19 +1311,23 @@ fn edit_custom_channel_tx(channel: CustomChannel, tx: &Transaction) -> Result<()
         headers.channel_id = channel.data.id;
         tx.execute(
             r#"
-            INSERT INTO channel_http_headers (referrer, user_agent, http_origin, ignore_ssl, channel_id)
-            VALUES (?1, ?2, ?3, ?4, ?5)
+            INSERT INTO channel_http_headers (referrer, user_agent, http_origin, ignore_ssl, cookie, clearkey, channel_id)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
             ON CONFLICT(channel_id) DO UPDATE SET
                 referrer = ?1,
                 user_agent = ?2,
                 http_origin = ?3,
-                ignore_ssl = ?4
+                ignore_ssl = ?4,
+                cookie = ?5,
+                clearkey = ?6
         "#,
             params![
                 headers.referrer,
                 headers.user_agent,
                 headers.http_origin,
                 headers.ignore_ssl,
+                headers.cookie,
+                headers.clearkey,
                 headers.channel_id
             ],
         )?;
@@ -1485,7 +1502,7 @@ pub fn group_not_empty(id: i64) -> Result<bool> {
 pub fn get_custom_channels(group_id: Option<i64>, source_id: i64) -> Result<Vec<CustomChannel>> {
     let sql = get_conn()?;
     let mut sql_query = r#"
-        SELECT c.name, c.image, c.url, c.media_type, ch.referrer, ch.user_agent, ch.http_origin, ch.ignore_ssl
+        SELECT c.name, c.image, c.url, c.media_type, ch.referrer, ch.user_agent, ch.http_origin, ch.ignore_ssl, ch.cookie, ch.clearkey
         FROM channels c
         LEFT JOIN channel_http_headers ch on ch.channel_id = c.id
         WHERE source_id = ?
@@ -1530,6 +1547,8 @@ fn row_to_custom_channel(row: &Row) -> Result<CustomChannel, rusqlite::Error> {
             ignore_ssl: row.get("ignore_ssl")?,
             referrer: row.get("referrer")?,
             user_agent: row.get("user_agent")?,
+            cookie: row.get("cookie")?,
+            clearkey: row.get("clearkey")?,
             channel_id: None,
             id: None,
         }),

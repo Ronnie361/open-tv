@@ -220,18 +220,28 @@ fn set_headers(
     source: &Option<Source>,
 ) {
     let headers = headers.unwrap_or_default();
-    let mut headers_vec: Vec<String> = Vec::with_capacity(2);
+    let mut headers_vec: Vec<String> = Vec::with_capacity(3);
     if let Some(origin) = headers.http_origin {
         headers_vec.push(format!("{HTTP_ORIGIN}{origin}"));
     }
     if let Some(referrer) = headers.referrer {
         headers_vec.push(format!("{HTTP_REFERRER}{referrer}"));
     }
+    if let Some(cookie) = headers.cookie {
+        if !cookie.trim().is_empty() {
+            headers_vec.push(format!("cookie:{cookie}"));
+        }
+    }
     if let Some(user_agent) = headers
         .user_agent
         .or_else(|| source.as_ref().and_then(|f| f.stream_user_agent.clone()))
     {
         args.push(format!("{ARG_USER_AGENT}{user_agent}"));
+    }
+    if let Some(clearkey) = headers.clearkey {
+        if !clearkey.trim().is_empty() {
+            args.push(format!("--demuxer-lavf-o=decryption_key={clearkey}"));
+        }
     }
     if let Some(ignore_ssl) = headers.ignore_ssl {
         if ignore_ssl == true {

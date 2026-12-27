@@ -15,6 +15,9 @@
                 triggers="hover" [ngClass]="{'active': source.source_type == sourceTypeEnum.M3ULink}">M3U URL</button>
             <button (click)="switchMode(sourceTypeEnum.Xtream)" class="btn btn-secondary"
                 [ngClass]="{'active': source.source_type == sourceTypeEnum.Xtream}">Xtream</button>
+            <button (click)="switchMode(sourceTypeEnum.CncManifest)" class="btn btn-secondary"
+                [ngbTooltip]="'Load live TV channels from a CNCVerse / Stremio manifest.json URL'"
+                triggers="hover" [ngClass]="{'active': source.source_type == sourceTypeEnum.CncManifest}">CNC Manifest</button>
             <button class="btn btn-secondary" (click)="switchMode(sourceTypeEnum.Custom)"
                 [ngClass]="{'active': source.source_type == sourceTypeEnum.Custom}">Custom</button>
             <button class="btn btn-secondary" (click)="switchMode(sourceTypeEnum.CustomImport)"
@@ -39,11 +42,11 @@
                 <div class="row justify-content-center mt-2">
                     <div class="col-lg-6 col-md-8">
                         <input autocomplete="off" name="url" empty class="form-control" [(ngModel)]="source.url"
-                            placeholder="URL">
+                            [placeholder]="source.source_type == sourceTypeEnum.CncManifest ? 'Manifest URL (https://.../manifest.json or stremio://...)' : 'URL'">
                     </div>
                 </div>
             </div>
-            <div *ngIf="source.source_type == sourceTypeEnum.M3ULink || source.source_type == sourceTypeEnum.Xtream"
+            <div *ngIf="source.source_type == sourceTypeEnum.M3ULink || source.source_type == sourceTypeEnum.Xtream || source.source_type == sourceTypeEnum.CncManifest"
                 class="row mt-2 justify-content-center">
                 <div class="col-lg-6 col-md-8">
                     <input autocomplete="off" name="user-agent" class="form-control" [(ngModel)]="source.user_agent"
@@ -85,7 +88,7 @@
                                 d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z" />
                         </svg>
                     </ng-container>
-                    <ng-container *ngIf="source.source_type == sourceTypeEnum.M3ULink">
+                    <ng-container *ngIf="source.source_type == sourceTypeEnum.M3ULink || source.source_type == sourceTypeEnum.CncManifest">
                         <span>Fetch</span>
                         <svg class="anim-svg ms-1" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z" />

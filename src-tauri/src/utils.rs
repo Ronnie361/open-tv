@@ -1,5 +1,6 @@
 use crate::types::{AppState, Channel, ChannelPreserve};
 use crate::{
+    cnc,
     log::log,
     m3u, media_type,
     settings::{get_default_record_path, get_settings},
@@ -56,6 +57,7 @@ pub async fn refresh_source(source: Source) -> Result<()> {
     match source.source_type {
         source_type::M3U => m3u::read_m3u8(source, true)?,
         source_type::M3U_LINK => m3u::get_m3u8_from_link(source, true).await?,
+        source_type::CNC_MANIFEST => cnc::get_cnc_manifest(source, true).await?,
         source_type::XTREAM => xtream::get_xtream(source, true).await?,
         source_type::CUSTOM => {}
         _ => return Err(anyhow!("invalid source_type")),

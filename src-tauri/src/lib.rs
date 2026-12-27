@@ -18,6 +18,7 @@ use {
 };
 
 pub mod bulk_action_type;
+pub mod cnc;
 pub mod epg;
 pub mod log;
 pub mod m3u;
@@ -57,6 +58,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_m3u8,
             get_m3u8_from_link,
+            get_cnc_manifest,
             play,
             get_settings,
             update_settings,
@@ -210,6 +212,13 @@ fn get_m3u8(source: Source) -> Result<(), String> {
 #[tauri::command]
 async fn get_m3u8_from_link(source: Source) -> Result<(), String> {
     m3u::get_m3u8_from_link(source, false)
+        .await
+        .map_err(map_err_frontend)
+}
+
+#[tauri::command]
+async fn get_cnc_manifest(source: Source) -> Result<(), String> {
+    cnc::get_cnc_manifest(source, false)
         .await
         .map_err(map_err_frontend)
 }

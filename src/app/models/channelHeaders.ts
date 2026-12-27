@@ -5,4 +5,6 @@ export class ChannelHeaders {
     user_agent?: string;
     http_origin?: string;
     ignore_ssl?: boolean;
+    cookie?: string;
+    clearkey?: string;
 }
