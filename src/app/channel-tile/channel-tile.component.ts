@@ -134,15 +134,17 @@ export class ChannelTileComponent implements OnDestroy, AfterViewInit {
     const key = this.getPlayingKey();
     this.memory.Playing.add(key);
     this.memory.SetFocus.next(this.id);
+    if (this.channel?.id != null) {
+      invoke("add_last_watched", { id: this.channel.id }).catch((e) => {
+        console.error(e);
+        this.error.handleError(e);
+      });
+    }
     try {
       await invoke("play", { channel: this.channel, record: record, recordPath: file, safeMode: safeMode });
     } catch (e) {
       this.error.handleError(e);
     }
-    invoke("add_last_watched", { id: this.channel?.id }).catch((e) => {
-      console.error(e);
-      this.error.handleError(e);
-    });
     this.memory.Playing.delete(key);
   }
 

@@ -35,6 +35,8 @@ import { SortType } from "../models/sortType";
 import { getVersion } from "@tauri-apps/api/app";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { WhatsNewModalComponent } from "../whats-new-modal/whats-new-modal.component";
+import { EpgModalComponent } from "../epg-modal/epg-modal.component";
+import { EPG } from "../models/epg";
 import { LAST_SEEN_VERSION } from "../models/localStorage";
 import { isInputFocused } from "../utils";
 import { Node } from "../models/node";
@@ -127,17 +129,6 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         this.memory.Sources = new Map(sources.filter((x) => x.enabled).map(s => [s.id!, s]));
         if (sources.length == 0) this.reset();
         else {
-          getVersion().then((version) => {
-            if (localStorage.getItem(LAST_SEEN_VERSION) != version) {
-              this.memory.AppVersion = version;
-              this.memory.ModalRef = this.modal.open(WhatsNewModalComponent, {
-                backdrop: "static",
-                size: "xl",
-                keyboard: false,
-              });
-              this.memory.ModalRef.componentInstance.name = "WhatsNewModal";
-            }
-          });
           sources
             .filter((x) => x.source_type == SourceType.Custom)
             .map((x) => x.id!)
@@ -171,12 +162,111 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
             this.refreshOnStart().then((_) => _);
           }
           this.load().then((_) => _);
+          this.openLastChannelOnStart().then((opened) => {
+            if (!opened) {
+              this.showWhatsNewIfNeeded();
+            }
+          });
         }
       })
       .catch((e) => {
         this.error.handleError(e);
         this.reset();
       });
+  }
+
+  private showWhatsNewIfNeeded() {
+    getVersion().then((version) => {
+      if (localStorage.getItem(LAST_SEEN_VERSION) != version) {
+        this.memory.AppVersion = version;
+        this.memory.ModalRef = this.modal.open(WhatsNewModalComponent, {
+          backdrop: "static",
+          size: "xl",
+          keyboard: false,
+        });
+        this.memory.ModalRef.componentInstance.name = "WhatsNewModal";
+      }
+    });
+  }
+
+  private async openLastChannelOnStart(): Promise<boolean> {
+    if (sessionStorage.getItem("autoOpenedLastChannel")) {
+      return false;
+    }
+    sessionStorage.setItem("autoOpenedLastChannel", "true");
+
+    const sourceIds = Array.from(this.memory.Sources.keys());
+    if (sourceIds.length === 0) {
+      return false;
+    }
+
+    let history: Channel[] = [];
+    try {
+      history = await invoke("search", {
+        filters: {
+          source_ids: sourceIds,
+          view_type: ViewMode.History,
+          media_types: [MediaType.livestream],
+          page: 1,
+          use_keywords: false,
+          sort: SortType.provider,
+        },
+      });
+    } catch (e) {
+      console.error("Failed to load last watched channel:", e);
+      return false;
+    }
+
+    const lastChannel = history[0];
+    if (!lastChannel || lastChannel.id == null) {
+      return false;
+    }
+
+    // Open EPG modal for Xtream channels without blocking playback launch
+    if (
+      lastChannel.source_id != null &&
+      this.memory.XtreamSourceIds.has(lastChannel.source_id) &&
+      !this.memory.CustomSourceIds.has(lastChannel.source_id)
+    ) {
+      invoke<EPG[]>("get_epg", { channel: lastChannel })
+        .then((data) => {
+          if (data.length > 0 && !this.memory.ModalRef) {
+            this.memory.ModalRef = this.modal.open(EpgModalComponent, {
+              backdrop: "static",
+              size: "xl",
+              keyboard: false,
+            });
+            this.memory.ModalRef.result.then(() => (this.memory.ModalRef = undefined));
+            this.memory.ModalRef.componentInstance.epg = data;
+            this.memory.ModalRef.componentInstance.name = lastChannel.name;
+            this.memory.ModalRef.componentInstance.channelId = lastChannel.id;
+            this.memory.ModalRef.componentInstance.sourceId = lastChannel.source_id;
+          }
+        })
+        .catch((e) => {
+          console.error("Failed to auto-load EPG for last channel:", e);
+        });
+    }
+
+    const key = `${lastChannel.media_type}-${lastChannel.id}`;
+    this.memory.Playing.add(key);
+    invoke("add_last_watched", { id: lastChannel.id }).catch((e) => {
+      console.error(e);
+    });
+    invoke("play", {
+      channel: lastChannel,
+      record: false,
+      recordPath: undefined,
+      safeMode: false,
+    })
+      .catch((e) => {
+        this.error.handleError(e);
+      })
+      .finally(() => {
+        this.memory.Playing.delete(key);
+      });
+
+    return true;
   }
 
   async refreshOnStart() {
